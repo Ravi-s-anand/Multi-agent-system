@@ -1,0 +1,783 @@
+{
+  "id": "e769f1bdb73c403580c37e029d18ddd3",
+  "user_input": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+  "execution_status": "PARTIAL",
+  "final_response": {
+    "title": "Analysis Report — Customer Order Tracking Portal",
+    "status": "PARTIAL",
+    "sections": [
+      {
+        "id": "business_requirement_analysis",
+        "title": "Business Requirement Analysis",
+        "markdown": "## Requirement Analysis — Customer Order Tracking Portal\n**Domain:** E-commerce / Retail\n\nThe organisation wants to build a customer order tracking portal for the E-commerce / Retail domain. The solution must integrate with existing enterprise identity and business systems, protect sensitive data, and be delivered with a clear architecture, security posture and phased implementation plan.\n\n### Business objectives\n- Deliver a customer order tracking portal that provides fast, accurate, self-service answers.\n- Reduce repetitive tickets and manual effort for the support team by at least 30% within 6 months.\n- Improve user satisfaction and time-to-answer for common questions.\n- Establish a reusable, secure platform pattern for future digital services.\n\n### Functional requirements\n| ID | Requirement | Priority |\n|---|---|---|\n| FR-01 | **Role-based access** — Users only see information they are entitled to based on their enterprise role. | Must |\n| FR-02 | **Administration console** — Administrators manage content sources, users and configuration. | Should |\n| FR-03 | **Feedback and analytics** — Users rate responses; dashboards show usage, deflection rate and unanswered questions. | Should |\n| FR-04 | **Multilingual support** — Support the main corporate languages for queries and answers. | Could |\n\n### Non-functional requirements\n| ID | Category | Requirement |\n|---|---|---|\n| NFR-01 | Performance | P95 end-to-end response time below 5 seconds for 200 concurrent users. |\n| NFR-02 | Availability | 99.5% availability during business hours with graceful degradation if the LLM is unavailable. |\n| NFR-03 | Security | SSO via the corporate identity provider (OIDC/SAML); TLS 1.2+ in transit and AES-256 at rest. |\n| NFR-04 | Compliance | GDPR-compliant handling of personal data with audit logging and data-retention policies. |\n| NFR-05 | Scalability | Horizontally scalable stateless services; support 10x user growth without redesign. |\n| NFR-06 | Observability | Centralised logs, metrics and traces for every request, including LLM token usage and cost. |\n\n### Stakeholders\n- Executive sponsor\n- Enterprise architecture\n- Information security / CISO office\n- IT operations\n\n### Assumptions\n- A corporate identity provider (e.g. Azure AD / Entra ID or Okta) is available for SSO.\n- Source documents are reasonably up to date and owned by named content owners.\n- A managed cloud environment (Azure, AWS or GCP) is approved for hosting.\n- Existing integration middleware/APIs can be reused.\n\n### Missing information / open questions\n- Expected number of users, peak concurrency and geographic distribution.\n- List of systems of record that must be integrated.\n- Data residency and regulatory constraints (e.g. EU-only hosting).\n- Target go-live date, budget envelope and team capacity.\n- Preferred cloud provider and any mandated technology standards.\n\n### Success metrics\n- ≥ 30% ticket deflection within 6 months\n- ≥ 85% answer accuracy on a curated evaluation set\n- CSAT ≥ 4.2 / 5 from user feedback\n- P95 latency < 5 s",
+        "available": true,
+        "source_agent": "requirement_analysis"
+      },
+      {
+        "id": "proposed_architecture",
+        "title": "Proposed Architecture",
+        "markdown": "## Proposed Architecture\n**Style:** Cloud-native, API-first microservices\n\nThe customer order tracking portal is delivered as a set of containerised services behind an API gateway, secured by the corporate identity provider. Enterprise systems are reached through dedicated integration adapters, and all activity is persisted, audited and observable. The design covers 4 functional requirements identified by the Requirement Analysis Agent.\n\n### Components\n| Component | Responsibility | Technology | Addresses |\n|---|---|---|---|\n| **Web & Collaboration Clients** | Responsive web UI and Teams/Slack channel adapters for end users. | React + TypeScript, Microsoft Bot Framework | FR-04 |\n| **API Gateway** | Single entry point: TLS termination, authentication, rate limiting, routing. | Azure API Management / Kong | NFR-03 |\n| **Identity & Access** | SSO, token issuance and role/attribute-based authorisation. | Entra ID (OIDC) + OPA policies | FR-01, NFR-03 |\n| **Domain Services** | Business logic exposed as REST APIs, organised by bounded context. | Python FastAPI / Java Spring Boot containers | FR-01, FR-02, FR-03, FR-04 |\n| **Cache & Messaging** | Response caching and asynchronous event processing between services. | Redis + Azure Service Bus / Kafka | NFR-01, NFR-05 |\n| **Operational Data Store** | Transactional data, configuration and audit records. | PostgreSQL (managed) | FR-03 |\n| **Enterprise Integration Adapter** | Secure connectors to systems of record (ERP/CRM, ITSM). | REST adapters via integration middleware | - |\n| **Admin Console & Analytics** | Content source management, configuration and usage dashboards. | React admin UI + Power BI / Grafana | FR-02, FR-03 |\n| **Observability Stack** | Centralised logs, metrics and traces. | OpenTelemetry + Azure Monitor / Grafana | NFR-04, NFR-06 |\n\n### Integrations\n- **Corporate Identity Provider** — Single sign-on and group/role claims (OIDC / SAML 2.0)\n- **ERP / CRM systems of record** — Master and transactional data (REST / event streaming)\n\n### Main data flow\n1. User authenticates via SSO; client obtains an access token.\n2. Request passes through the API Gateway to the relevant domain service.\n3. Domain service applies business rules, reading/writing the operational data store.\n4. Integration adapter synchronises with systems of record via APIs/events.\n5. Responses are cached where possible; all actions are audited and traced.\n\n### Deployment\nSingle cloud region (EU or home region) on managed Kubernetes / Container Apps, separate dev/test/prod environments, private networking to data stores and the LLM endpoint, infrastructure as code.\n\n### Key decisions\n- **Containerised stateless services on a managed platform** — Horizontal scaling and zero-downtime deployments with low operational overhead. _(Alternatives: VM-based deployment; fully serverless functions.)_\n- **Reuse corporate SSO with role/attribute-based authorisation** — No new identity silo; access follows existing HR/IT joiner-mover-leaver processes. _(Alternatives: Application-managed accounts.)_\n\n### Diagram\n```mermaid\nflowchart LR\n  U[Users] --> GW[API Gateway]\n  GW --> IDP[Identity SSO]\n  GW --> SVC[Domain Services]\n  SVC --> CACHE[(Redis)]\n  SVC --> DB[(PostgreSQL)]\n  SVC --> MQ[Service Bus]\n  MQ --> INT[Integration Adapter]\n  INT --> SOR[ERP / CRM]\n  SVC -.-> OBS[Observability]\n```",
+        "available": true,
+        "source_agent": "architecture"
+      },
+      {
+        "id": "technology_stack",
+        "title": "Recommended Technology Stack",
+        "markdown": "## Recommended Technology Stack\n\n| Layer | Technology | Rationale |\n|---|---|---|\n| Frontend | **React + TypeScript, Tailwind CSS** | Mainstream, fast to build, strong component ecosystem. |\n| API / Services | **Python 3.12 + FastAPI** | Async, typed, best-in-class AI/ML library support. |\n| Identity | **Microsoft Entra ID (OIDC/SAML)** | Reuses the corporate identity provider and conditional access. |\n| Data | **PostgreSQL (managed)** | Reliable relational store; pgvector option avoids an extra database. |\n| Hosting | **Kubernetes (AKS) or Azure Container Apps** | Container-based, autoscaling, portable across clouds. |\n| CI/CD & IaC | **GitHub Actions + Terraform** | Repeatable environments and automated, auditable releases. |\n| Observability | **OpenTelemetry + Azure Monitor** | Vendor-neutral instrumentation with managed back end. |",
+        "available": true,
+        "source_agent": "architecture"
+      },
+      {
+        "id": "security_risk_assessment",
+        "title": "Security and Risk Assessment",
+        "markdown": "> ⚠️ This section is unavailable: the Security and Risk Assessment Agent did not complete (A2AClientError: Network communication error: [Errno -2] Name or service not known).",
+        "available": false,
+        "source_agent": "security_risk"
+      },
+      {
+        "id": "implementation_roadmap",
+        "title": "Implementation Roadmap",
+        "markdown": "## Implementation Roadmap\n**Total duration:** 17 weeks\n\nDeliver a customer order tracking portal in 17 weeks across 6 phases, reaching a feature-complete MVP in week 10 and production go-live in week 17. Delivery is agile with two-week sprints and a pilot before full rollout.\n\n**Approach:** Agile (Scrum, 2-week sprints) with stage gates at each milestone; security and compliance work runs in parallel from week 1.\n\n### Phases\n| Phase | Weeks | Key tasks | Deliverables |\n|---|---|---|---|\n| **Discovery & Mobilisation** | 1–2 | Stakeholder workshops and resolution of open questions<br>Threat model / DPIA kick-off<br>Backlog creation and release plan | Approved scope and backlog<br>Architecture & security sign-off plan |\n| **Platform Foundation** | 3–5 | Landing zone, networking and IaC (Terraform)<br>CI/CD with security scanning<br>SSO integration and authorisation framework<br>Provision API Gateway<br>Provision Operational Data Store<br>Provision Observability Stack | Dev/test/prod environments<br>Pipeline with automated quality gates |\n| **MVP Build** | 6–10 | Implement FR-01 Role-based access | Working MVP in test environment<br>Automated test suite |\n| **Integration & Security Hardening** | 10–12 | Implement security controls from the risk assessment<br>Implement FR-02 Administration console<br>Implement FR-03 Feedback and analytics | Integrated solution<br>Penetration test report with no open critical findings |\n| **Testing, UAT & Pilot** | 13–15 | Performance and resilience testing against NFR targets<br>User acceptance testing with business representatives<br>Pilot with a limited user group (selected users)<br>Tune features from pilot feedback | UAT sign-off<br>Pilot report with KPIs |\n| **Rollout & Hypercare** | 16–17 | Production go-live and phased rollout<br>Runbooks, support model and training<br>Hypercare with daily KPI review | Production release<br>Handover to operations |\n\n### Milestones\n| Milestone | Week | Acceptance criteria |\n|---|---|---|\n| M1 Scope & architecture approved | 2 | Signed-off scope, architecture and security plan; backlog prioritised. |\n| M2 Platform ready | 5 | Environments provisioned via IaC; SSO working; pipeline green with security scans. |\n| M3 MVP feature-complete | 10 | All Must-have requirements demoed end-to-end. |\n| M4 Security sign-off | 12 | No open critical/high findings; DPIA approved. |\n| M5 Pilot complete | 15 | UAT signed off; pilot KPIs (CSAT, accuracy, latency) meet targets. |\n| M6 Production go-live | 17 | Rollout complete; hypercare exit criteria met. |\n\n### Team\n- 1 × Product owner\n- 1 × Solution architect\n- 3 × Full-stack / backend engineers\n- 1 × DevOps / platform engineer\n- 1 × QA / test engineer\n- 1 × Security engineer (part-time)\n\n### Critical path\n1. SSO and authorisation framework\n2. Access to systems of record / source content\n3. Core domain services\n4. Security sign-off and penetration test\n5. UAT sign-off\n\n### Delivery risks\n- Delays in security and compliance approvals.\n- Late access to integration endpoints owned by other teams.\n- Unclear or changing requirements during the build.\n- Key-person dependency on domain experts.\n\n### Assumptions\n- Dedicated team available from week 1.\n- Cloud subscription and tooling approved before Platform Foundation starts.\n- Business SMEs available for at least 20% of their time during UAT.",
+        "available": true,
+        "source_agent": "project_plan"
+      },
+      {
+        "id": "final_recommendations",
+        "title": "Final Recommendations",
+        "markdown": "## Final Recommendations\n\nCustomer Order Tracking Portal (E-commerce / Retail) is feasible with the proposed architecture (Cloud-native, API-first microservices, 9 components). Delivery is estimated at 17 weeks across 6 phases with 6 milestones. Scope covers 4 functional and 6 non-functional requirements.\n\n### Recommendations\n1. Approve the MVP scope limited to the Must-have requirements and confirm success metrics: ≥ 30% ticket deflection within 6 months; ≥ 85% answer accuracy on a curated evaluation set.\n2. Adopt architecture decision: Containerised stateless services on a managed platform — Horizontal scaling and zero-downtime deployments with low operational overhead.\n3. Adopt architecture decision: Reuse corporate SSO with role/attribute-based authorisation — No new identity silo; access follows existing HR/IT joiner-mover-leaver processes.\n4. Follow the agile (scrum, 2-week sprints) with stage gates at each milestone and manage the critical path: SSO and authorisation framework, Access to systems of record / source content, Core domain services.\n\n### Immediate next steps\n- Stakeholder workshops and resolution of open questions (Discovery & Mobilisation)\n- Threat model / DPIA kick-off (Discovery & Mobilisation)\n- Backlog creation and release plan (Discovery & Mobilisation)\n- Clarify with the business: Expected number of users, peak concurrency and geographic distribution.\n- Clarify with the business: List of systems of record that must be integrated.\n- Clarify with the business: Data residency and regulatory constraints (e.g. EU-only hosting).\n\n_Synthesised by: orchestrator (deterministic synthesis)_",
+        "available": true,
+        "source_agent": "orchestrator"
+      }
+    ],
+    "highlights": {
+      "risks": 0,
+      "domain": "E-commerce / Retail",
+      "phases": 6,
+      "components": 9,
+      "milestones": 6,
+      "project_title": "Customer Order Tracking Portal",
+      "duration_weeks": 17,
+      "architecture_style": "Cloud-native, API-first microservices",
+      "overall_risk_level": null,
+      "critical_high_risks": 0,
+      "functional_requirements": 4,
+      "non_functional_requirements": 6
+    },
+    "requirement": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+    "generated_at": "2026-12-03T09:31:58.874585+00:00",
+    "architecture_diagram": "flowchart LR\n  U[Users] --> GW[API Gateway]\n  GW --> IDP[Identity SSO]\n  GW --> SVC[Domain Services]\n  SVC --> CACHE[(Redis)]\n  SVC --> DB[(PostgreSQL)]\n  SVC --> MQ[Service Bus]\n  MQ --> INT[Integration Adapter]\n  INT --> SOR[ERP / CRM]\n  SVC -.-> OBS[Observability]",
+    "final_recommendations": {
+      "next_steps": [
+        "Stakeholder workshops and resolution of open questions (Discovery & Mobilisation)",
+        "Threat model / DPIA kick-off (Discovery & Mobilisation)",
+        "Backlog creation and release plan (Discovery & Mobilisation)",
+        "Clarify with the business: Expected number of users, peak concurrency and geographic distribution.",
+        "Clarify with the business: List of systems of record that must be integrated.",
+        "Clarify with the business: Data residency and regulatory constraints (e.g. EU-only hosting)."
+      ],
+      "generated_by": "orchestrator (deterministic synthesis)",
+      "recommendations": [
+        "Approve the MVP scope limited to the Must-have requirements and confirm success metrics: ≥ 30% ticket deflection within 6 months; ≥ 85% answer accuracy on a curated evaluation set.",
+        "Adopt architecture decision: Containerised stateless services on a managed platform — Horizontal scaling and zero-downtime deployments with low operational overhead.",
+        "Adopt architecture decision: Reuse corporate SSO with role/attribute-based authorisation — No new identity silo; access follows existing HR/IT joiner-mover-leaver processes.",
+        "Follow the agile (scrum, 2-week sprints) with stage gates at each milestone and manage the critical path: SSO and authorisation framework, Access to systems of record / source content, Core domain services."
+      ],
+      "executive_summary": "Customer Order Tracking Portal (E-commerce / Retail) is feasible with the proposed architecture (Cloud-native, API-first microservices, 9 components). Delivery is estimated at 17 weeks across 6 phases with 6 milestones. Scope covers 4 functional and 6 non-functional requirements."
+    }
+  },
+  "error_message": null,
+  "logs": [
+    {
+      "ts": "2026-12-03T09:31:49.733338+00:00",
+      "agent": null,
+      "level": "INFO",
+      "message": "Execution started; request handed to the Master Orchestrator"
+    },
+    {
+      "ts": "2026-12-03T09:31:49.751922+00:00",
+      "agent": null,
+      "level": "INFO",
+      "message": "Discovered 3/4 agents via A2A Agent Cards: Requirement Analysis Agent [HEALTHY], Architecture Design Agent [HEALTHY], Security and Risk Assessment Agent [UNHEALTHY], Project Planning Agent [HEALTHY]"
+    },
+    {
+      "ts": "2026-12-03T09:31:49.752588+00:00",
+      "agent": "requirement_analysis",
+      "level": "A2A",
+      "message": "SendMessage -> Requirement Analysis Agent (http://requirement-agent:9001)"
+    },
+    {
+      "ts": "2026-12-03T09:31:52.260094+00:00",
+      "agent": "requirement_analysis",
+      "level": "INFO",
+      "message": "Requirement Analysis Agent completed in 2.51s (A2A task c5e6ed7d-1b3c-4679-8a1d-e6f23218975b, attempts 1)"
+    },
+    {
+      "ts": "2026-12-03T09:31:52.261937+00:00",
+      "agent": "architecture",
+      "level": "A2A",
+      "message": "SendMessage -> Architecture Design Agent (http://architecture-agent:9002)"
+    },
+    {
+      "ts": "2026-12-03T09:31:52.261963+00:00",
+      "agent": "architecture",
+      "level": "A2A",
+      "message": "Passing requirement_analysis output to Architecture Design Agent as A2A DataPart"
+    },
+    {
+      "ts": "2026-12-03T09:31:54.771997+00:00",
+      "agent": "architecture",
+      "level": "INFO",
+      "message": "Architecture Design Agent completed in 2.51s (A2A task ba924a3d-c114-43eb-8c37-c911d3e1ce45, attempts 1)"
+    },
+    {
+      "ts": "2026-12-03T09:31:54.772647+00:00",
+      "agent": "security_risk",
+      "level": "A2A",
+      "message": "SendMessage -> Security and Risk Assessment Agent (http://security-agent:9003)"
+    },
+    {
+      "ts": "2026-12-03T09:31:54.772655+00:00",
+      "agent": "security_risk",
+      "level": "A2A",
+      "message": "Passing requirement_analysis output to Security and Risk Assessment Agent as A2A DataPart"
+    },
+    {
+      "ts": "2026-12-03T09:31:54.772658+00:00",
+      "agent": "security_risk",
+      "level": "A2A",
+      "message": "Passing architecture output to Security and Risk Assessment Agent as A2A DataPart"
+    },
+    {
+      "ts": "2026-12-03T09:31:56.361754+00:00",
+      "agent": "security_risk",
+      "level": "ERROR",
+      "message": "Security and Risk Assessment Agent UNAVAILABLE: A2AClientError: Network communication error: [Errno -2] Name or service not known"
+    },
+    {
+      "ts": "2026-12-03T09:31:56.362437+00:00",
+      "agent": "project_plan",
+      "level": "A2A",
+      "message": "SendMessage -> Project Planning Agent (http://planning-agent:9004)"
+    },
+    {
+      "ts": "2026-12-03T09:31:56.362448+00:00",
+      "agent": "project_plan",
+      "level": "WARNING",
+      "message": "Project Planning Agent: upstream context unavailable (security_risk); continuing with partial context"
+    },
+    {
+      "ts": "2026-12-03T09:31:56.362451+00:00",
+      "agent": "project_plan",
+      "level": "A2A",
+      "message": "Passing requirement_analysis output to Project Planning Agent as A2A DataPart"
+    },
+    {
+      "ts": "2026-12-03T09:31:56.362454+00:00",
+      "agent": "project_plan",
+      "level": "A2A",
+      "message": "Passing architecture output to Project Planning Agent as A2A DataPart"
+    },
+    {
+      "ts": "2026-12-03T09:31:58.873895+00:00",
+      "agent": "project_plan",
+      "level": "INFO",
+      "message": "Project Planning Agent completed in 2.51s (A2A task b87091ad-364c-4d9b-a839-99734e8a2ab9, attempts 1)"
+    },
+    {
+      "ts": "2026-12-03T09:31:58.874514+00:00",
+      "agent": null,
+      "level": "INFO",
+      "message": "Aggregating 3/4 agent responses into the final report"
+    },
+    {
+      "ts": "2026-12-03T09:31:58.874832+00:00",
+      "agent": null,
+      "level": "WARNING",
+      "message": "Execution finished with status PARTIAL in 9.14s"
+    }
+  ],
+  "duration_seconds": 9.14,
+  "created_at": "2026-12-03T09:31:49.718912Z",
+  "completed_at": "2026-12-03T09:31:58.874832Z",
+  "agent_executions": [
+    {
+      "agent_name": "requirement_analysis",
+      "display_name": "Requirement Analysis Agent",
+      "sequence": 1,
+      "agent_status": "COMPLETED",
+      "input_payload": {
+        "a2a": {
+          "skill": "analyze_requirements",
+          "method": "SendMessage",
+          "endpoint": "http://requirement-agent:9001",
+          "context_id": "e769f1bdb73c403580c37e029d18ddd3"
+        },
+        "requirement": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+        "context_from": [],
+        "missing_context": []
+      },
+      "output_payload": {
+        "output": {
+          "domain": "E-commerce / Retail",
+          "summary": "The organisation wants to build a customer order tracking portal for the E-commerce / Retail domain. The solution must integrate with existing enterprise identity and business systems, protect sensitive data, and be delivered with a clear architecture, security posture and phased implementation plan.",
+          "assumptions": [
+            "A corporate identity provider (e.g. Azure AD / Entra ID or Okta) is available for SSO.",
+            "Source documents are reasonably up to date and owned by named content owners.",
+            "A managed cloud environment (Azure, AWS or GCP) is approved for hosting.",
+            "Existing integration middleware/APIs can be reused."
+          ],
+          "stakeholders": [
+            "Executive sponsor",
+            "Enterprise architecture",
+            "Information security / CISO office",
+            "IT operations"
+          ],
+          "project_title": "Customer Order Tracking Portal",
+          "success_metrics": [
+            "≥ 30% ticket deflection within 6 months",
+            "≥ 85% answer accuracy on a curated evaluation set",
+            "CSAT ≥ 4.2 / 5 from user feedback",
+            "P95 latency < 5 s"
+          ],
+          "business_objectives": [
+            "Deliver a customer order tracking portal that provides fast, accurate, self-service answers.",
+            "Reduce repetitive tickets and manual effort for the support team by at least 30% within 6 months.",
+            "Improve user satisfaction and time-to-answer for common questions.",
+            "Establish a reusable, secure platform pattern for future digital services."
+          ],
+          "missing_information": [
+            "Expected number of users, peak concurrency and geographic distribution.",
+            "List of systems of record that must be integrated.",
+            "Data residency and regulatory constraints (e.g. EU-only hosting).",
+            "Target go-live date, budget envelope and team capacity.",
+            "Preferred cloud provider and any mandated technology standards."
+          ],
+          "functional_requirements": [
+            {
+              "id": "FR-01",
+              "title": "Role-based access",
+              "priority": "Must",
+              "description": "Users only see information they are entitled to based on their enterprise role."
+            },
+            {
+              "id": "FR-02",
+              "title": "Administration console",
+              "priority": "Should",
+              "description": "Administrators manage content sources, users and configuration."
+            },
+            {
+              "id": "FR-03",
+              "title": "Feedback and analytics",
+              "priority": "Should",
+              "description": "Users rate responses; dashboards show usage, deflection rate and unanswered questions."
+            },
+            {
+              "id": "FR-04",
+              "title": "Multilingual support",
+              "priority": "Could",
+              "description": "Support the main corporate languages for queries and answers."
+            }
+          ],
+          "non_functional_requirements": [
+            {
+              "id": "NFR-01",
+              "category": "Performance",
+              "requirement": "P95 end-to-end response time below 5 seconds for 200 concurrent users."
+            },
+            {
+              "id": "NFR-02",
+              "category": "Availability",
+              "requirement": "99.5% availability during business hours with graceful degradation if the LLM is unavailable."
+            },
+            {
+              "id": "NFR-03",
+              "category": "Security",
+              "requirement": "SSO via the corporate identity provider (OIDC/SAML); TLS 1.2+ in transit and AES-256 at rest."
+            },
+            {
+              "id": "NFR-04",
+              "category": "Compliance",
+              "requirement": "GDPR-compliant handling of personal data with audit logging and data-retention policies."
+            },
+            {
+              "id": "NFR-05",
+              "category": "Scalability",
+              "requirement": "Horizontally scalable stateless services; support 10x user growth without redesign."
+            },
+            {
+              "id": "NFR-06",
+              "category": "Observability",
+              "requirement": "Centralised logs, metrics and traces for every request, including LLM token usage and cost."
+            }
+          ]
+        },
+        "metadata": {
+          "llm": "mock",
+          "duration_seconds": 2.5
+        },
+        "task_state": "TASK_STATE_COMPLETED"
+      },
+      "markdown": "## Requirement Analysis — Customer Order Tracking Portal\n**Domain:** E-commerce / Retail\n\nThe organisation wants to build a customer order tracking portal for the E-commerce / Retail domain. The solution must integrate with existing enterprise identity and business systems, protect sensitive data, and be delivered with a clear architecture, security posture and phased implementation plan.\n\n### Business objectives\n- Deliver a customer order tracking portal that provides fast, accurate, self-service answers.\n- Reduce repetitive tickets and manual effort for the support team by at least 30% within 6 months.\n- Improve user satisfaction and time-to-answer for common questions.\n- Establish a reusable, secure platform pattern for future digital services.\n\n### Functional requirements\n| ID | Requirement | Priority |\n|---|---|---|\n| FR-01 | **Role-based access** — Users only see information they are entitled to based on their enterprise role. | Must |\n| FR-02 | **Administration console** — Administrators manage content sources, users and configuration. | Should |\n| FR-03 | **Feedback and analytics** — Users rate responses; dashboards show usage, deflection rate and unanswered questions. | Should |\n| FR-04 | **Multilingual support** — Support the main corporate languages for queries and answers. | Could |\n\n### Non-functional requirements\n| ID | Category | Requirement |\n|---|---|---|\n| NFR-01 | Performance | P95 end-to-end response time below 5 seconds for 200 concurrent users. |\n| NFR-02 | Availability | 99.5% availability during business hours with graceful degradation if the LLM is unavailable. |\n| NFR-03 | Security | SSO via the corporate identity provider (OIDC/SAML); TLS 1.2+ in transit and AES-256 at rest. |\n| NFR-04 | Compliance | GDPR-compliant handling of personal data with audit logging and data-retention policies. |\n| NFR-05 | Scalability | Horizontally scalable stateless services; support 10x user growth without redesign. |\n| NFR-06 | Observability | Centralised logs, metrics and traces for every request, including LLM token usage and cost. |\n\n### Stakeholders\n- Executive sponsor\n- Enterprise architecture\n- Information security / CISO office\n- IT operations\n\n### Assumptions\n- A corporate identity provider (e.g. Azure AD / Entra ID or Okta) is available for SSO.\n- Source documents are reasonably up to date and owned by named content owners.\n- A managed cloud environment (Azure, AWS or GCP) is approved for hosting.\n- Existing integration middleware/APIs can be reused.\n\n### Missing information / open questions\n- Expected number of users, peak concurrency and geographic distribution.\n- List of systems of record that must be integrated.\n- Data residency and regulatory constraints (e.g. EU-only hosting).\n- Target go-live date, budget envelope and team capacity.\n- Preferred cloud provider and any mandated technology standards.\n\n### Success metrics\n- ≥ 30% ticket deflection within 6 months\n- ≥ 85% answer accuracy on a curated evaluation set\n- CSAT ≥ 4.2 / 5 from user feedback\n- P95 latency < 5 s",
+      "a2a_task_id": "c5e6ed7d-1b3c-4679-8a1d-e6f23218975b",
+      "attempts": 1,
+      "duration_seconds": 2.51,
+      "started_at": "2026-12-03T09:31:49.752588Z",
+      "completed_at": "2026-12-03T09:31:52.260065Z",
+      "error_message": null
+    },
+    {
+      "agent_name": "architecture",
+      "display_name": "Architecture Design Agent",
+      "sequence": 2,
+      "agent_status": "COMPLETED",
+      "input_payload": {
+        "a2a": {
+          "skill": "design_architecture",
+          "method": "SendMessage",
+          "endpoint": "http://architecture-agent:9002",
+          "context_id": "e769f1bdb73c403580c37e029d18ddd3"
+        },
+        "requirement": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+        "context_from": [
+          "requirement_analysis"
+        ],
+        "missing_context": []
+      },
+      "output_payload": {
+        "output": {
+          "overview": "The customer order tracking portal is delivered as a set of containerised services behind an API gateway, secured by the corporate identity provider. Enterprise systems are reached through dedicated integration adapters, and all activity is persisted, audited and observable. The design covers 4 functional requirements identified by the Requirement Analysis Agent.",
+          "data_flow": [
+            "User authenticates via SSO; client obtains an access token.",
+            "Request passes through the API Gateway to the relevant domain service.",
+            "Domain service applies business rules, reading/writing the operational data store.",
+            "Integration adapter synchronises with systems of record via APIs/events.",
+            "Responses are cached where possible; all actions are audited and traced."
+          ],
+          "components": [
+            {
+              "name": "Web & Collaboration Clients",
+              "addresses": [
+                "FR-04"
+              ],
+              "technology": "React + TypeScript, Microsoft Bot Framework",
+              "responsibility": "Responsive web UI and Teams/Slack channel adapters for end users."
+            },
+            {
+              "name": "API Gateway",
+              "addresses": [
+                "NFR-03"
+              ],
+              "technology": "Azure API Management / Kong",
+              "responsibility": "Single entry point: TLS termination, authentication, rate limiting, routing."
+            },
+            {
+              "name": "Identity & Access",
+              "addresses": [
+                "FR-01",
+                "NFR-03"
+              ],
+              "technology": "Entra ID (OIDC) + OPA policies",
+              "responsibility": "SSO, token issuance and role/attribute-based authorisation."
+            },
+            {
+              "name": "Domain Services",
+              "addresses": [
+                "FR-01",
+                "FR-02",
+                "FR-03",
+                "FR-04"
+              ],
+              "technology": "Python FastAPI / Java Spring Boot containers",
+              "responsibility": "Business logic exposed as REST APIs, organised by bounded context."
+            },
+            {
+              "name": "Cache & Messaging",
+              "addresses": [
+                "NFR-01",
+                "NFR-05"
+              ],
+              "technology": "Redis + Azure Service Bus / Kafka",
+              "responsibility": "Response caching and asynchronous event processing between services."
+            },
+            {
+              "name": "Operational Data Store",
+              "addresses": [
+                "FR-03"
+              ],
+              "technology": "PostgreSQL (managed)",
+              "responsibility": "Transactional data, configuration and audit records."
+            },
+            {
+              "name": "Enterprise Integration Adapter",
+              "addresses": [],
+              "technology": "REST adapters via integration middleware",
+              "responsibility": "Secure connectors to systems of record (ERP/CRM, ITSM)."
+            },
+            {
+              "name": "Admin Console & Analytics",
+              "addresses": [
+                "FR-02",
+                "FR-03"
+              ],
+              "technology": "React admin UI + Power BI / Grafana",
+              "responsibility": "Content source management, configuration and usage dashboards."
+            },
+            {
+              "name": "Observability Stack",
+              "addresses": [
+                "NFR-04",
+                "NFR-06"
+              ],
+              "technology": "OpenTelemetry + Azure Monitor / Grafana",
+              "responsibility": "Centralised logs, metrics and traces."
+            }
+          ],
+          "integrations": [
+            {
+              "system": "Corporate Identity Provider",
+              "purpose": "Single sign-on and group/role claims",
+              "protocol": "OIDC / SAML 2.0"
+            },
+            {
+              "system": "ERP / CRM systems of record",
+              "purpose": "Master and transactional data",
+              "protocol": "REST / event streaming"
+            }
+          ],
+          "key_decisions": [
+            {
+              "decision": "Containerised stateless services on a managed platform",
+              "rationale": "Horizontal scaling and zero-downtime deployments with low operational overhead.",
+              "alternatives_considered": "VM-based deployment; fully serverless functions."
+            },
+            {
+              "decision": "Reuse corporate SSO with role/attribute-based authorisation",
+              "rationale": "No new identity silo; access follows existing HR/IT joiner-mover-leaver processes.",
+              "alternatives_considered": "Application-managed accounts."
+            }
+          ],
+          "diagram_mermaid": "flowchart LR\n  U[Users] --> GW[API Gateway]\n  GW --> IDP[Identity SSO]\n  GW --> SVC[Domain Services]\n  SVC --> CACHE[(Redis)]\n  SVC --> DB[(PostgreSQL)]\n  SVC --> MQ[Service Bus]\n  MQ --> INT[Integration Adapter]\n  INT --> SOR[ERP / CRM]\n  SVC -.-> OBS[Observability]",
+          "deployment_model": "Single cloud region (EU or home region) on managed Kubernetes / Container Apps, separate dev/test/prod environments, private networking to data stores and the LLM endpoint, infrastructure as code.",
+          "technology_stack": [
+            {
+              "layer": "Frontend",
+              "rationale": "Mainstream, fast to build, strong component ecosystem.",
+              "technology": "React + TypeScript, Tailwind CSS"
+            },
+            {
+              "layer": "API / Services",
+              "rationale": "Async, typed, best-in-class AI/ML library support.",
+              "technology": "Python 3.12 + FastAPI"
+            },
+            {
+              "layer": "Identity",
+              "rationale": "Reuses the corporate identity provider and conditional access.",
+              "technology": "Microsoft Entra ID (OIDC/SAML)"
+            },
+            {
+              "layer": "Data",
+              "rationale": "Reliable relational store; pgvector option avoids an extra database.",
+              "technology": "PostgreSQL (managed)"
+            },
+            {
+              "layer": "Hosting",
+              "rationale": "Container-based, autoscaling, portable across clouds.",
+              "technology": "Kubernetes (AKS) or Azure Container Apps"
+            },
+            {
+              "layer": "CI/CD & IaC",
+              "rationale": "Repeatable environments and automated, auditable releases.",
+              "technology": "GitHub Actions + Terraform"
+            },
+            {
+              "layer": "Observability",
+              "rationale": "Vendor-neutral instrumentation with managed back end.",
+              "technology": "OpenTelemetry + Azure Monitor"
+            }
+          ],
+          "architecture_style": "Cloud-native, API-first microservices"
+        },
+        "metadata": {
+          "llm": "mock",
+          "duration_seconds": 2.5
+        },
+        "task_state": "TASK_STATE_COMPLETED"
+      },
+      "markdown": "## Proposed Architecture\n**Style:** Cloud-native, API-first microservices\n\nThe customer order tracking portal is delivered as a set of containerised services behind an API gateway, secured by the corporate identity provider. Enterprise systems are reached through dedicated integration adapters, and all activity is persisted, audited and observable. The design covers 4 functional requirements identified by the Requirement Analysis Agent.\n\n### Components\n| Component | Responsibility | Technology | Addresses |\n|---|---|---|---|\n| **Web & Collaboration Clients** | Responsive web UI and Teams/Slack channel adapters for end users. | React + TypeScript, Microsoft Bot Framework | FR-04 |\n| **API Gateway** | Single entry point: TLS termination, authentication, rate limiting, routing. | Azure API Management / Kong | NFR-03 |\n| **Identity & Access** | SSO, token issuance and role/attribute-based authorisation. | Entra ID (OIDC) + OPA policies | FR-01, NFR-03 |\n| **Domain Services** | Business logic exposed as REST APIs, organised by bounded context. | Python FastAPI / Java Spring Boot containers | FR-01, FR-02, FR-03, FR-04 |\n| **Cache & Messaging** | Response caching and asynchronous event processing between services. | Redis + Azure Service Bus / Kafka | NFR-01, NFR-05 |\n| **Operational Data Store** | Transactional data, configuration and audit records. | PostgreSQL (managed) | FR-03 |\n| **Enterprise Integration Adapter** | Secure connectors to systems of record (ERP/CRM, ITSM). | REST adapters via integration middleware | - |\n| **Admin Console & Analytics** | Content source management, configuration and usage dashboards. | React admin UI + Power BI / Grafana | FR-02, FR-03 |\n| **Observability Stack** | Centralised logs, metrics and traces. | OpenTelemetry + Azure Monitor / Grafana | NFR-04, NFR-06 |\n\n### Technology stack\n| Layer | Technology | Rationale |\n|---|---|---|\n| Frontend | React + TypeScript, Tailwind CSS | Mainstream, fast to build, strong component ecosystem. |\n| API / Services | Python 3.12 + FastAPI | Async, typed, best-in-class AI/ML library support. |\n| Identity | Microsoft Entra ID (OIDC/SAML) | Reuses the corporate identity provider and conditional access. |\n| Data | PostgreSQL (managed) | Reliable relational store; pgvector option avoids an extra database. |\n| Hosting | Kubernetes (AKS) or Azure Container Apps | Container-based, autoscaling, portable across clouds. |\n| CI/CD & IaC | GitHub Actions + Terraform | Repeatable environments and automated, auditable releases. |\n| Observability | OpenTelemetry + Azure Monitor | Vendor-neutral instrumentation with managed back end. |\n\n### Integrations\n- **Corporate Identity Provider** — Single sign-on and group/role claims (OIDC / SAML 2.0)\n- **ERP / CRM systems of record** — Master and transactional data (REST / event streaming)\n\n### Main data flow\n1. User authenticates via SSO; client obtains an access token.\n2. Request passes through the API Gateway to the relevant domain service.\n3. Domain service applies business rules, reading/writing the operational data store.\n4. Integration adapter synchronises with systems of record via APIs/events.\n5. Responses are cached where possible; all actions are audited and traced.\n\n### Deployment\nSingle cloud region (EU or home region) on managed Kubernetes / Container Apps, separate dev/test/prod environments, private networking to data stores and the LLM endpoint, infrastructure as code.\n\n### Key decisions\n- **Containerised stateless services on a managed platform** — Horizontal scaling and zero-downtime deployments with low operational overhead. _(Alternatives: VM-based deployment; fully serverless functions.)_\n- **Reuse corporate SSO with role/attribute-based authorisation** — No new identity silo; access follows existing HR/IT joiner-mover-leaver processes. _(Alternatives: Application-managed accounts.)_\n\n### Diagram\n```mermaid\nflowchart LR\n  U[Users] --> GW[API Gateway]\n  GW --> IDP[Identity SSO]\n  GW --> SVC[Domain Services]\n  SVC --> CACHE[(Redis)]\n  SVC --> DB[(PostgreSQL)]\n  SVC --> MQ[Service Bus]\n  MQ --> INT[Integration Adapter]\n  INT --> SOR[ERP / CRM]\n  SVC -.-> OBS[Observability]\n```",
+      "a2a_task_id": "ba924a3d-c114-43eb-8c37-c911d3e1ce45",
+      "attempts": 1,
+      "duration_seconds": 2.51,
+      "started_at": "2026-12-03T09:31:52.261937Z",
+      "completed_at": "2026-12-03T09:31:54.771976Z",
+      "error_message": null
+    },
+    {
+      "agent_name": "security_risk",
+      "display_name": "Security and Risk Assessment Agent",
+      "sequence": 3,
+      "agent_status": "FAILED",
+      "input_payload": {
+        "a2a": {
+          "skill": "assess_security_risk",
+          "method": "SendMessage",
+          "endpoint": "http://security-agent:9003",
+          "context_id": "e769f1bdb73c403580c37e029d18ddd3"
+        },
+        "requirement": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+        "context_from": [
+          "requirement_analysis",
+          "architecture"
+        ],
+        "missing_context": []
+      },
+      "output_payload": null,
+      "markdown": null,
+      "a2a_task_id": null,
+      "attempts": 3,
+      "duration_seconds": 1.56,
+      "started_at": "2026-12-03T09:31:54.772647Z",
+      "completed_at": "2026-12-03T09:31:56.361730Z",
+      "error_message": "UNAVAILABLE: A2AClientError: Network communication error: [Errno -2] Name or service not known"
+    },
+    {
+      "agent_name": "project_plan",
+      "display_name": "Project Planning Agent",
+      "sequence": 4,
+      "agent_status": "COMPLETED",
+      "input_payload": {
+        "a2a": {
+          "skill": "plan_project",
+          "method": "SendMessage",
+          "endpoint": "http://planning-agent:9004",
+          "context_id": "e769f1bdb73c403580c37e029d18ddd3"
+        },
+        "requirement": "We need to build a customer order tracking portal for our retail stores where customers can see order status, delivery updates and returns, integrated with our ERP and courier APIs. Provide requirements, architecture, risks and an implementation roadmap.",
+        "context_from": [
+          "requirement_analysis",
+          "architecture"
+        ],
+        "missing_context": [
+          "security_risk"
+        ]
+      },
+      "output_payload": {
+        "output": {
+          "team": [
+            {
+              "role": "Product owner",
+              "count": 1
+            },
+            {
+              "role": "Solution architect",
+              "count": 1
+            },
+            {
+              "role": "Full-stack / backend engineers",
+              "count": 3
+            },
+            {
+              "role": "DevOps / platform engineer",
+              "count": 1
+            },
+            {
+              "role": "QA / test engineer",
+              "count": 1
+            },
+            {
+              "role": "Security engineer (part-time)",
+              "count": 1
+            }
+          ],
+          "phases": [
+            {
+              "name": "Discovery & Mobilisation",
+              "key_tasks": [
+                "Stakeholder workshops and resolution of open questions",
+                "Threat model / DPIA kick-off",
+                "Backlog creation and release plan"
+              ],
+              "depends_on": [],
+              "objectives": [
+                "Confirm scope, success metrics and constraints",
+                "Mobilise team and governance"
+              ],
+              "start_week": 1,
+              "deliverables": [
+                "Approved scope and backlog",
+                "Architecture & security sign-off plan"
+              ],
+              "duration_weeks": 2
+            },
+            {
+              "name": "Platform Foundation",
+              "key_tasks": [
+                "Landing zone, networking and IaC (Terraform)",
+                "CI/CD with security scanning",
+                "SSO integration and authorisation framework",
+                "Provision API Gateway",
+                "Provision Operational Data Store",
+                "Provision Observability Stack"
+              ],
+              "depends_on": [
+                "Discovery & Mobilisation"
+              ],
+              "objectives": [
+                "Production-like environments and delivery pipeline ready"
+              ],
+              "start_week": 3,
+              "deliverables": [
+                "Dev/test/prod environments",
+                "Pipeline with automated quality gates"
+              ],
+              "duration_weeks": 3
+            },
+            {
+              "name": "MVP Build",
+              "key_tasks": [
+                "Implement FR-01 Role-based access"
+              ],
+              "depends_on": [
+                "Platform Foundation"
+              ],
+              "objectives": [
+                "Deliver all Must-have capabilities end-to-end"
+              ],
+              "start_week": 6,
+              "deliverables": [
+                "Working MVP in test environment",
+                "Automated test suite"
+              ],
+              "duration_weeks": 5
+            },
+            {
+              "name": "Integration & Security Hardening",
+              "key_tasks": [
+                "Implement security controls from the risk assessment",
+                "Implement FR-02 Administration console",
+                "Implement FR-03 Feedback and analytics"
+              ],
+              "depends_on": [
+                "MVP Build"
+              ],
+              "objectives": [
+                "Integrate systems of record and close high/critical risks"
+              ],
+              "start_week": 10,
+              "deliverables": [
+                "Integrated solution",
+                "Penetration test report with no open critical findings"
+              ],
+              "duration_weeks": 3
+            },
+            {
+              "name": "Testing, UAT & Pilot",
+              "key_tasks": [
+                "Performance and resilience testing against NFR targets",
+                "User acceptance testing with business representatives",
+                "Pilot with a limited user group (selected users)",
+                "Tune features from pilot feedback"
+              ],
+              "depends_on": [
+                "Integration & Security Hardening"
+              ],
+              "objectives": [
+                "Validate quality with real users before scale-out"
+              ],
+              "start_week": 13,
+              "deliverables": [
+                "UAT sign-off",
+                "Pilot report with KPIs"
+              ],
+              "duration_weeks": 3
+            },
+            {
+              "name": "Rollout & Hypercare",
+              "key_tasks": [
+                "Production go-live and phased rollout",
+                "Runbooks, support model and training",
+                "Hypercare with daily KPI review"
+              ],
+              "depends_on": [
+                "Testing, UAT & Pilot"
+              ],
+              "objectives": [
+                "Production launch and stable operations"
+              ],
+              "start_week": 16,
+              "deliverables": [
+                "Production release",
+                "Handover to operations"
+              ],
+              "duration_weeks": 2
+            }
+          ],
+          "summary": "Deliver a customer order tracking portal in 17 weeks across 6 phases, reaching a feature-complete MVP in week 10 and production go-live in week 17. Delivery is agile with two-week sprints and a pilot before full rollout.",
+          "milestones": [
+            {
+              "name": "M1 Scope & architecture approved",
+              "week": 2,
+              "acceptance_criteria": "Signed-off scope, architecture and security plan; backlog prioritised."
+            },
+            {
+              "name": "M2 Platform ready",
+              "week": 5,
+              "acceptance_criteria": "Environments provisioned via IaC; SSO working; pipeline green with security scans."
+            },
+            {
+              "name": "M3 MVP feature-complete",
+              "week": 10,
+              "acceptance_criteria": "All Must-have requirements demoed end-to-end."
+            },
+            {
+              "name": "M4 Security sign-off",
+              "week": 12,
+              "acceptance_criteria": "No open critical/high findings; DPIA approved."
+            },
+            {
+              "name": "M5 Pilot complete",
+              "week": 15,
+              "acceptance_criteria": "UAT signed off; pilot KPIs (CSAT, accuracy, latency) meet targets."
+            },
+            {
+              "name": "M6 Production go-live",
+              "week": 17,
+              "acceptance_criteria": "Rollout complete; hypercare exit criteria met."
+            }
+          ],
+          "assumptions": [
+            "Dedicated team available from week 1.",
+            "Cloud subscription and tooling approved before Platform Foundation starts.",
+            "Business SMEs available for at least 20% of their time during UAT."
+          ],
+          "critical_path": [
+            "SSO and authorisation framework",
+            "Access to systems of record / source content",
+            "Core domain services",
+            "Security sign-off and penetration test",
+            "UAT sign-off"
+          ],
+          "delivery_risks": [
+            "Delays in security and compliance approvals.",
+            "Late access to integration endpoints owned by other teams.",
+            "Unclear or changing requirements during the build.",
+            "Key-person dependency on domain experts."
+          ],
+          "delivery_approach": "Agile (Scrum, 2-week sprints) with stage gates at each milestone; security and compliance work runs in parallel from week 1.",
+          "total_duration_weeks": 17
+        },
+        "metadata": {
+          "llm": "mock",
+          "duration_seconds": 2.5
+        },
+        "task_state": "TASK_STATE_COMPLETED"
+      },
+      "markdown": "## Implementation Roadmap\n**Total duration:** 17 weeks\n\nDeliver a customer order tracking portal in 17 weeks across 6 phases, reaching a feature-complete MVP in week 10 and production go-live in week 17. Delivery is agile with two-week sprints and a pilot before full rollout.\n\n**Approach:** Agile (Scrum, 2-week sprints) with stage gates at each milestone; security and compliance work runs in parallel from week 1.\n\n### Phases\n| Phase | Weeks | Key tasks | Deliverables |\n|---|---|---|---|\n| **Discovery & Mobilisation** | 1–2 | Stakeholder workshops and resolution of open questions<br>Threat model / DPIA kick-off<br>Backlog creation and release plan | Approved scope and backlog<br>Architecture & security sign-off plan |\n| **Platform Foundation** | 3–5 | Landing zone, networking and IaC (Terraform)<br>CI/CD with security scanning<br>SSO integration and authorisation framework<br>Provision API Gateway<br>Provision Operational Data Store<br>Provision Observability Stack | Dev/test/prod environments<br>Pipeline with automated quality gates |\n| **MVP Build** | 6–10 | Implement FR-01 Role-based access | Working MVP in test environment<br>Automated test suite |\n| **Integration & Security Hardening** | 10–12 | Implement security controls from the risk assessment<br>Implement FR-02 Administration console<br>Implement FR-03 Feedback and analytics | Integrated solution<br>Penetration test report with no open critical findings |\n| **Testing, UAT & Pilot** | 13–15 | Performance and resilience testing against NFR targets<br>User acceptance testing with business representatives<br>Pilot with a limited user group (selected users)<br>Tune features from pilot feedback | UAT sign-off<br>Pilot report with KPIs |\n| **Rollout & Hypercare** | 16–17 | Production go-live and phased rollout<br>Runbooks, support model and training<br>Hypercare with daily KPI review | Production release<br>Handover to operations |\n\n### Milestones\n| Milestone | Week | Acceptance criteria |\n|---|---|---|\n| M1 Scope & architecture approved | 2 | Signed-off scope, architecture and security plan; backlog prioritised. |\n| M2 Platform ready | 5 | Environments provisioned via IaC; SSO working; pipeline green with security scans. |\n| M3 MVP feature-complete | 10 | All Must-have requirements demoed end-to-end. |\n| M4 Security sign-off | 12 | No open critical/high findings; DPIA approved. |\n| M5 Pilot complete | 15 | UAT signed off; pilot KPIs (CSAT, accuracy, latency) meet targets. |\n| M6 Production go-live | 17 | Rollout complete; hypercare exit criteria met. |\n\n### Team\n- 1 × Product owner\n- 1 × Solution architect\n- 3 × Full-stack / backend engineers\n- 1 × DevOps / platform engineer\n- 1 × QA / test engineer\n- 1 × Security engineer (part-time)\n\n### Critical path\n1. SSO and authorisation framework\n2. Access to systems of record / source content\n3. Core domain services\n4. Security sign-off and penetration test\n5. UAT sign-off\n\n### Delivery risks\n- Delays in security and compliance approvals.\n- Late access to integration endpoints owned by other teams.\n- Unclear or changing requirements during the build.\n- Key-person dependency on domain experts.\n\n### Assumptions\n- Dedicated team available from week 1.\n- Cloud subscription and tooling approved before Platform Foundation starts.\n- Business SMEs available for at least 20% of their time during UAT.",
+      "a2a_task_id": "b87091ad-364c-4d9b-a839-99734e8a2ab9",
+      "attempts": 1,
+      "duration_seconds": 2.51,
+      "started_at": "2026-12-03T09:31:56.362437Z",
+      "completed_at": "2026-12-03T09:31:58.873875Z",
+      "error_message": null
+    }
+  ]
+}

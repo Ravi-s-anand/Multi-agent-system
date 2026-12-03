@@ -1,0 +1,225 @@
+# Multi-Agent Orchestration Platform - Podman Compose stack
+#
+# Run from the infrastructure/ directory (variables come from ../.env):
+#   podman-compose --env-file ../.env -f podman-compose.yml up -d --build
+#
+# 8 containers: frontend, backend, orchestrator, 4 specialist agents, postgres.
+#
+# Networks
+#   edge     : frontend <-> backend (the only services published to the host)
+#   agentnet : backend <-> orchestrator <-> agents (A2A traffic stays on this private network)
+#   datanet  : backend <-> postgres only, internal (no outbound, unreachable from agents/orchestrator)
+# Published ports: frontend 8080 (UI + /api proxy) and backend 8000 (API docs / scripts).
+# Postgres, the orchestrator and the agents are not reachable from the host.
+
+name: multi-agent-platform
+
+x-agent: &agent
+  build:
+    context: ../agents
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  networks: [agentnet]
+  environment: &agent-env
+    LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+    LLM_API_KEY: ${LLM_API_KEY:-}
+    LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+    LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.2}
+    LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-90}
+    LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+    MOCK_LATENCY_SECONDS: ${MOCK_LATENCY_SECONDS:-2.5}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    container_name: map-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentplatform}
+      POSTGRES_USER: ${POSTGRES_USER:-agentplatform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/00-init.sql:ro
+    networks: [datanet]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  requirement-agent:
+    <<: *agent
+    container_name: map-requirement-agent
+    image: localhost/map-requirement-agent:latest
+    build:
+      context: ../agents
+      dockerfile: Dockerfile
+      args:
+        AGENT_MODULE: requirement_agent
+    environment:
+      <<: *agent-env
+      AGENT_PORT: "9001"
+      AGENT_PUBLIC_URL: http://requirement-agent:9001/
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  architecture-agent:
+    <<: *agent
+    container_name: map-architecture-agent
+    image: localhost/map-architecture-agent:latest
+    build:
+      context: ../agents
+      dockerfile: Dockerfile
+      args:
+        AGENT_MODULE: architecture_agent
+    environment:
+      <<: *agent-env
+      AGENT_PORT: "9002"
+      AGENT_PUBLIC_URL: http://architecture-agent:9002/
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  security-agent:
+    <<: *agent
+    container_name: map-security-agent
+    image: localhost/map-security-agent:latest
+    build:
+      context: ../agents
+      dockerfile: Dockerfile
+      args:
+        AGENT_MODULE: security_agent
+    environment:
+      <<: *agent-env
+      AGENT_PORT: "9003"
+      AGENT_PUBLIC_URL: http://security-agent:9003/
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9003/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  planning-agent:
+    <<: *agent
+    container_name: map-planning-agent
+    image: localhost/map-planning-agent:latest
+    build:
+      context: ../agents
+      dockerfile: Dockerfile
+      args:
+        AGENT_MODULE: planning_agent
+    environment:
+      <<: *agent-env
+      AGENT_PORT: "9004"
+      AGENT_PUBLIC_URL: http://planning-agent:9004/
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:9004/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  orchestrator:
+    build:
+      context: ../orchestrator
+      dockerfile: Dockerfile
+    image: localhost/map-orchestrator:latest
+    container_name: map-orchestrator
+    restart: unless-stopped
+    networks: [agentnet]
+    environment:
+      REQUIREMENT_AGENT_URL: http://requirement-agent:9001
+      ARCHITECTURE_AGENT_URL: http://architecture-agent:9002
+      SECURITY_AGENT_URL: http://security-agent:9003
+      PLANNING_AGENT_URL: http://planning-agent:9004
+      AGENT_CALL_TIMEOUT_SECONDS: ${AGENT_CALL_TIMEOUT_SECONDS:-120}
+      AGENT_CALL_RETRIES: ${AGENT_CALL_RETRIES:-2}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-90}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      requirement-agent: {condition: service_healthy}
+      architecture-agent: {condition: service_healthy}
+      security-agent: {condition: service_healthy}
+      planning-agent: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    image: localhost/map-backend:latest
+    container_name: map-backend
+    restart: unless-stopped
+    networks: [edge, agentnet, datanet]
+    ports:
+      - "${BACKEND_HOST_PORT:-8000}:8000"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-agentplatform}
+      POSTGRES_USER: ${POSTGRES_USER:-agentplatform}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ORCHESTRATOR_URL: http://orchestrator:8100
+      EXECUTION_TIMEOUT_SECONDS: ${EXECUTION_TIMEOUT_SECONDS:-900}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres: {condition: service_healthy}
+      orchestrator: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    image: localhost/map-frontend:latest
+    container_name: map-frontend
+    restart: unless-stopped
+    networks: [edge]
+    ports:
+      - "${FRONTEND_HOST_PORT:-8080}:8080"
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: "8000"
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  edge: {}
+  agentnet: {}
+  datanet:
+    internal: true
+
+volumes:
+  pgdata: {}
