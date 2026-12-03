@@ -2,6 +2,50 @@
 
 A step-by-step walkthrough for presenting the platform. Commands run in PowerShell from `multi-agent-platform/`.
 
+## Business use case: AI project analysis and recommendation
+
+**The problem.** A new project idea usually arrives as a few sentences, such as "we need an HR chatbot" or "we need an order tracking portal". Before anyone can approve or estimate it, several specialists each have to work on it:
+
+1. A business analyst writes down the requirements.
+2. An architect proposes a design and a technology stack.
+3. A security architect assesses the risks and compliance needs.
+4. A delivery lead drafts a plan.
+
+These steps run one after another, often take days or weeks, and depend on people who are already busy. The results end up in separate documents that don't always agree with each other. For example, the security review may not cover the components the architect actually proposed.
+
+**The solution.** The platform turns one free-text business request into a consistent first-pass project analysis in minutes. Four specialist AI agents each play one of those roles:
+
+| Agent | Role it stands in for | What it produces |
+|---|---|---|
+| Requirement Analysis | Business analyst | Objectives, stakeholders, functional and non-functional requirements (with priorities), assumptions, open questions, success metrics |
+| Architecture Design | Solution architect | Architecture style, components, technology stack with rationale, integrations, key decisions, architecture diagram |
+| Security & Risk | Security architect | Threats, risk register with severity and mitigations, privacy and compliance considerations, overall risk level |
+| Project Planning | Delivery lead | Phases, milestones, effort and team, critical path, delivery risks, total duration |
+
+A Master Orchestrator runs the agents in order and passes each agent's output to the next ones. The security review therefore covers the components the architect actually proposed, and the plan schedules mitigations for the risks the security agent actually found. The result is one **consolidated report** with an executive summary and six sections, stored with its full history.
+
+**Who uses it**
+- **Pre-sales and solution teams** answering a customer request or an RFP who need a credible first design quickly.
+- **IT leadership and portfolio boards** triaging incoming project ideas before committing architects to them.
+- **Architects and delivery leads**, who get a structured starting point to review and refine instead of a blank page.
+
+**Business value**
+- **Speed:** the first-pass analysis for a request is ready in minutes instead of days of hand-offs.
+- **Consistency:** every request is analysed with the same structure and depth, so ideas can be compared fairly.
+- **Traceability:** every agent's input and output, every hand-off and every log line is stored and can be reviewed later.
+- **Experts focus on judgement:** specialists review and correct a draft instead of writing it from scratch.
+- **Resilience:** if one specialist agent is unavailable, the platform still delivers a partial report and marks clearly what is missing.
+
+**Example scenario (used in this demo).** An HR director asks: *"Analyze the requirements for building an enterprise HR chatbot using RAG. Identify the architecture, technology stack, security considerations, implementation plan, and estimated risks."* The platform returns one report containing:
+- the requirements;
+- a RAG-based architecture with a diagram;
+- a technology stack;
+- a risk register covering prompt injection and personal-data handling;
+- a phased roadmap with milestones;
+- final recommendations and next steps.
+
+**Scope of the POC.** The output is a **decision-support draft**, not a final design. Experts are expected to review it. In the default mock mode, the agents produce realistic, request-specific outputs without calling an LLM. Pointing the platform at a real LLM (OpenAI-compatible, including Gemini) switches to model-generated analysis without any code changes.
+
 ## Before the audience arrives (5 min)
 
 1. Start the Podman machine if needed (`podman machine start`), then:
@@ -22,7 +66,9 @@ A step-by-step walkthrough for presenting the platform. Commands run in PowerShe
 
 ## 1. Problem and architecture (3 min)
 
-Show [architecture.md](architecture.md), section 1 (container view) and section 3 (LangGraph workflow).
+Open with the business problem from [Business use case](#business-use-case-ai-project-analysis-and-recommendation): turning a few sentences of business request into a reviewed project proposal takes several specialists and many hand-offs. The platform produces a consistent first draft in minutes.
+
+Then show [architecture.md](architecture.md), section 1 (container view) and section 3 (LangGraph workflow).
 
 Talking points:
 
